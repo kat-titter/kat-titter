@@ -64,7 +64,6 @@
   .skills b{ font-weight:700; color:var(--ink); }
 
   /* Page 2 */
-  .p2 header{ display:flex; justify-content:space-between; align-items:baseline; }
   ol.cites{ margin:0; padding:0 0 0 26pt; }
   ol.cites li{ color:var(--body); margin-bottom:5pt; padding-left:2pt; }
   ol.cites li::marker{ font-family:"IBM Plex Mono",Menlo,monospace; color:var(--muted); content:"[" counter(list-item) "] "; }
@@ -88,7 +87,7 @@
   @media screen and (max-width:860px){
     body{ background:#fff; }
     .page{ width:auto; min-height:0; padding:16px; margin:0; box-shadow:none; }
-    .entry-head, h2, .p2 header{ flex-wrap:wrap; }
+    .entry-head, h2{ flex-wrap:wrap; }
     .meta{ white-space:normal; }
     .meta .dt{ width:auto; margin-left:0; }
     ul.contact{ white-space:normal; display:flex; flex-wrap:wrap; gap:2pt 14pt; }
@@ -212,10 +211,6 @@
 
 <!-- ======================= PAGE 2 : PUBLICATIONS ======================= -->
 <div class="page p2">
-
-  <header>
-    <div class="contact">ORCID <a href="https://orcid.org/0009-0008-3579-1793">0009-0008-3579-1793</a></div>
-  </header>
 
   <h2>Publications</h2>
   <ol class="cites">
