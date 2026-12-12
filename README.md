@@ -1,16 +1,21 @@
-# Katherine (Kat) Titterton — resume & CV
+# Katherine (Kat) Titterton — résumé & CV
 
-Web: https://kat-titter.github.io/kat-titter/ (resume) · [CV](https://kat-titter.github.io/kat-titter/cv.html)
+[Résumé](https://kat-titter.github.io/kat-titter/resume.html) · [PDF](https://kat-titter.github.io/kat-titter/Katherine_Titterton_Resume.pdf) · [CV](https://kat-titter.github.io/kat-titter/cv.html) · [PDF](https://kat-titter.github.io/kat-titter/Katherine_Titterton_CV.pdf)
 
-| File | What it is |
-|---|---|
-| [Katherine_Titterton_Resume.pdf](Katherine_Titterton_Resume.pdf) | One-page resume + page 2 of publications and selected talks, with clickable links |
-| [Katherine_Titterton_CV.pdf](Katherine_Titterton_CV.pdf) | Full curriculum vitae, same design and publication numbering |
-| `resume.html`, `cv.html` | Self-contained sources; also the web versions. Edit these, then run `./build.sh` |
-| `share/icon.svg`, `share/card.html`, `share.py` | Tab icon and 1200×630 share card, linked from each page's head; `python3 share.py` redraws the PNGs (Chrome + network for fonts) |
-| `check_refs.py`, `measure_fit.py` | Build checks: publication numbers and order match across both; resume fits two pages |
+Edit `resume.html` and `cv.html`. GitHub Actions builds both PDFs, checks page counts, résumé layout, publication numbering and DOI links, and publishes only the contents of `_site` from main. Set the Pages publishing source to GitHub Actions before switching over.
 
-Body text 10pt, all text WCAG AA contrast. Publications checked against PubMed / Crossref.
+## Local preview
+
+Use Python 3.12 and the dependency versions in the workflow.
+
+```sh
+python3 -m pip install playwright==1.62.0 pypdf==6.21.4
+python3 -m playwright install chromium
+sh build.sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory _site
+```
+
+Visit /resume/, /cv/, /resume.pdf or /cv.pdf. The original HTML and PDF URLs also work. Set CHROME_BIN to use a local Chromium executable. The build replaces the generated _site directory. Keep source files outside it.
 
 ## History
 
