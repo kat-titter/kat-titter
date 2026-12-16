@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="share/icon.svg">
 <link rel="apple-touch-icon" href="share/apple-touch-icon.png">
 <meta property="og:title" content="Katherine Titterton — Resume">
-<meta property="og:description" content="Experience, projects and publications.">
+<meta property="og:description" content="Experience, patents, projects and publications.">
 <meta property="og:url" content="https://kat-titter.github.io/kat-titter/resume.html">
 <meta property="og:type" content="profile">
 <meta property="og:image" content="https://kat-titter.github.io/kat-titter/share/card.png">
@@ -23,7 +23,7 @@
   html,body{margin:0;padding:0;}
   body{ font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; color:var(--ink); font-size:10pt; line-height:1.3; -webkit-font-smoothing:antialiased; background:#fff; }
   .mono,.contact,h2,.meta,.pubs,.inst,.ids { font-family:"IBM Plex Mono","SF Mono",Menlo,Consolas,monospace; }
-  .page{ width:8.5in; height:11in; padding:0.6in 0.7in 0.5in; margin:0 auto; overflow:hidden; position:relative; }
+  .page{ width:8.5in; height:11in; padding:0.5in 0.7in 0.5in; margin:0 auto; overflow:hidden; position:relative; }
   .page.first{ page-break-after:always; break-after:page; }
   @media screen{ body{background:#e9e9e9;} .page{background:#fff; margin:12px auto; box-shadow:0 1px 6px rgba(0,0,0,.15);} }
 
@@ -52,7 +52,7 @@
   .meta .loc{ margin-right:10pt; }
   .meta .dt{ color:var(--ink); }
   ul.b{ margin:2pt 0 0; padding:0 0 0 12pt; }
-  ul.b li{ color:var(--body); margin:0 0 1.25pt; padding-left:1pt; }
+  ul.b li{ color:var(--body); margin:0 0 1.1pt; padding-left:1pt; }
   ul.b li::marker{ color:var(--muted); }
   .pubs{ margin:1pt 0 0 13pt; font-size:9pt; color:var(--muted); }
   .pubs .sep{ display:inline-block; width:12pt; }
@@ -94,6 +94,11 @@
     .meta .loc{ width:auto; margin-right:10pt; }
   }
   .plabel{ font-family:"IBM Plex Mono",Menlo,monospace; color:var(--muted); font-weight:400; margin-right:3pt; }
+
+  .grants{ font:400 9pt/1.44 "IBM Plex Mono",Menlo,monospace; color:var(--muted); margin:1pt 0 0 13pt; display:flex; flex-wrap:wrap; gap:1pt 12pt; }
+  .grants a{ color:var(--ink); white-space:nowrap; text-decoration:underline; text-decoration-color:var(--rule); text-underline-offset:2px; }
+  .grants a:hover{ text-decoration-color:var(--ink); }
+  @media screen and (max-width:600px){.grants{gap:4pt 12pt}.grants span{width:100%}}
 </style>
 </head>
 <body>
@@ -119,13 +124,15 @@
       <div class="role"><b><a href="https://www.axi.om/research">Axiom Bio</a></b><span class="dot"> </span><span class="title">Founding Member of the Technical Staff</span></div>
       <div class="meta"><span class="loc">San Francisco, CA</span><span class="dt">2023–2026</span></div>
     </div>
-    <ul class="b">
-      <li class="two">Oversaw assay development, QC and data generation for 10M+ Cell Painting images of 100,000+ compounds, the training data for models that predict bioactivity profiles from structure alone, before synthesis.</li>
-      <li class="two">Invented two image-based bioactivity metrics, one of which flagged bioactivity in internal tests at ~10× lower concentrations than a conventional viability assay.</li>
-      <li class="two">Turned this class of metrics into top predictors in a drug-induced liver injury (DILI) model (AUC 0.92) and into the dataset's QC check for batch drift.</li>
-      <li>Led image labeling and U-Net segmentation, benchmarked against SAM and in production for over a year.</li>
+    <ul class="b axiom">
+      <li class="two">Developed advanced new approach methodologies (NAMs) enabling medicinal chemists to deeply understand the bioactivity profile of their molecules and design better, safer drugs.</li>
+      <li class="two">Wore many hats including but not limited to feature engineering, algorithm development, and scientific product and pivot direction steering.</li>
+      <li class="two">Oversaw assay development and data generation for two of the world's largest cell painting datasets.</li>
+      <li class="two">Invented two unique bioactivity (morphology change) detection methods, which sensitively detect small molecule effects on cells at ~10x lower concentrations than conventional direct toxicity assays (LDH, <span style="white-space:nowrap">MT-Glo</span>, cell count). The morphology metrics also flag batch effects and include variants that analyze individual imaging channels.</li>
+      <li class="two">Made art for the office. Keeper of poison dart frogs. (Ask me about the last one!)</li>
     </ul>
     <p class="pubs">Nat Commun 2026 <span class="ref"><a href="#pub4">[4]</a></span><span class="sep"> </span>Cell Syst 2026 <span class="ref"><a href="#pub3">[3]</a></span><span class="sep"> </span>bioRxiv 2026 <span class="ref"><a href="#pre1">[P1]</a></span></p>
+    <p class="grants"><span>US patents (co-inventor) · Granted</span><a href="https://patents.justia.com/patent/12776391" aria-label="US patent 12,776,391">12,776,391</a><a href="https://patents.justia.com/patent/12755815" aria-label="US patent 12,755,815">12,755,815</a><a href="https://patents.justia.com/patent/12437846" aria-label="US patent 12,437,846">12,437,846</a><a href="https://patents.justia.com/patent/12367951" aria-label="US patent 12,367,951">12,367,951</a></p>
   </div>
 
   <div class="entry">
@@ -200,7 +207,7 @@
   <h2>Skills</h2>
   <div class="skills">
     <p><b>Code &amp; agents:</b> Python, R, Git, Claude Code (skills, hooks, scheduled agents), agent workflows, LLM evaluation</p>
-    <p><b>ML &amp; data:</b> PyTorch, U-Net and SAM segmentation, image embeddings, feature engineering, signal extraction</p>
+    <p><b>ML &amp; data:</b> PyTorch, U-Net, Cellpose, SAM, image embeddings, feature engineering, signal extraction</p>
     <p><b>High-content screening:</b> primary and iPSC neurons, immunocytochemistry (ICC), immunohistochemistry (IHC)</p>
     <p><b>Lab automation:</b> Integra, BioTek, HighRes and Opentrons liquid handlers and schedulers, assay miniaturization</p>
     <p><b>Story &amp; design:</b> data visualization, figure, deck and web design, generative art (Midjourney, diffusion)</p>

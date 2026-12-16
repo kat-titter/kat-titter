@@ -1,17 +1,27 @@
-# Katherine (Kat) Titterton — resume & CV
+# Katherine Titterton
 
-Web: https://kat-titter.github.io/kat-titter/ (resume) · [CV](https://kat-titter.github.io/kat-titter/cv.html)
+I build imaging assays and machine learning tools to study how drugs affect cells.
 
-| File | What it is |
-|---|---|
-| [Katherine_Titterton_Resume.pdf](Katherine_Titterton_Resume.pdf) | One-page resume + page 2 of publications and selected talks, with clickable links |
-| [Katherine_Titterton_CV.pdf](Katherine_Titterton_CV.pdf) | Full curriculum vitae, same design and publication numbering |
-| `resume.html`, `cv.html` | Self-contained sources; also the web versions. Edit these, then run `./build.sh` |
-| `share/icon.svg`, `share/card.html`, `share.py` | Tab icon and 1200×630 share card, linked from each page's head; `python3 share.py` redraws the PNGs (Chrome + network for fonts) |
-| `check_refs.py`, `measure_fit.py` | Build checks: publication numbers and order match across both; resume fits two pages |
+[Résumé](https://kat-titter.github.io/kat-titter/resume.html) · [CV](https://kat-titter.github.io/kat-titter/cv.html) · [Portfolio](https://www.macrofluidic.me/) · [Projects](https://www.macrofluidic.me/projects)
 
-Body text 10pt, all text WCAG AA contrast. Publications checked against PubMed / Crossref.
+## US patents (co-inventor)
 
-## History
+Four grants assigned to AxiomBio, Inc.
 
-Commit messages were reworded on 2026-12-06 to describe the changes only; the files at every commit are unchanged.
+| Patent | Granted | Focus |
+| --- | --- | --- |
+| [12,776,391](https://patents.justia.com/patent/12776391) | 2026 | Liver toxicity training data from hepatocyte images and biochemical measurements |
+| [12,755,815](https://patents.justia.com/patent/12755815) | 2026 | Comparing predicted dose–response curves after replacing molecular fragments |
+| [12,437,846](https://patents.justia.com/patent/12437846) | 2025 | Identifying molecular fragments that drive predicted toxicity |
+| [12,367,951](https://patents.justia.com/patent/12367951) | 2025 | Selecting bioisosteric replacements and predicting their effects on toxicity |
+
+## Downloads
+
+[Résumé PDF](https://kat-titter.github.io/kat-titter/Katherine_Titterton_Resume.pdf) · [Full CV PDF](https://kat-titter.github.io/kat-titter/Katherine_Titterton_CV.pdf)
+
+<details>
+<summary>Build the documents</summary>
+
+Edit `resume.html` and `cv.html`, then run `./build.sh` with Python 3 and Chrome on macOS. The build checks publication references and résumé page fit before rendering both PDFs. `share.py` regenerates the preview images with Chrome and network access for fonts.
+
+</details>
