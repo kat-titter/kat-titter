@@ -10,7 +10,7 @@ Web: https://kat-titter.github.io/kat-titter/ (resume) · [CV](https://kat-titte
 | `share/icon.svg`, `share/card.html`, `share.py` | Tab icon and 1200×630 share card, linked from each page's head; `python3 share.py` redraws the PNGs (Chrome + network for fonts) |
 | `check_refs.py`, `measure_fit.py` | Build checks: publication numbers and order match across both; resume fits two pages |
 
-Body text 10pt, all text WCAG AA contrast. Publications checked against PubMed / Crossref. ORCID: [0009-0008-3579-1793](https://orcid.org/0009-0008-3579-1793).
+Body text 10pt, all text WCAG AA contrast. Publications checked against PubMed / Crossref.
 
 ## History
 
