@@ -1,27 +1,22 @@
-# Katherine Titterton
+# Katherine (Kat) Titterton — résumé & CV
 
-I build imaging assays and machine learning tools to study how drugs affect cells.
+[Résumé](https://kat-titter.github.io/kat-titter/resume.html) · [PDF](https://kat-titter.github.io/kat-titter/Katherine_Titterton_Resume.pdf) · [CV](https://kat-titter.github.io/kat-titter/cv.html) · [PDF](https://kat-titter.github.io/kat-titter/Katherine_Titterton_CV.pdf)
 
-[Résumé](https://kat-titter.github.io/kat-titter/resume.html) · [CV](https://kat-titter.github.io/kat-titter/cv.html) · [Portfolio](https://www.macrofluidic.me/) · [Projects](https://www.macrofluidic.me/projects)
+Edit `resume.html` and `cv.html`. GitHub Actions builds both PDFs, checks page counts, résumé layout, publication numbering and DOI links, and publishes only the contents of `_site` from main. Set the Pages publishing source to GitHub Actions before switching over.
 
-## US patents (co-inventor)
+## Local preview
 
-Four grants assigned to AxiomBio, Inc.
+Use Python 3.12 and the dependency versions in the workflow.
 
-| Patent | Granted | Focus |
-| --- | --- | --- |
-| [12,776,391](https://patents.justia.com/patent/12776391) | 2026 | Liver toxicity training data from hepatocyte images and biochemical measurements |
-| [12,755,815](https://patents.justia.com/patent/12755815) | 2026 | Comparing predicted dose–response curves after replacing molecular fragments |
-| [12,437,846](https://patents.justia.com/patent/12437846) | 2025 | Identifying molecular fragments that drive predicted toxicity |
-| [12,367,951](https://patents.justia.com/patent/12367951) | 2025 | Selecting bioisosteric replacements and predicting their effects on toxicity |
+```sh
+python3 -m pip install playwright==1.62.0 pypdf==6.21.4
+python3 -m playwright install chromium
+sh build.sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory _site
+```
 
-## Downloads
+Visit /resume/, /cv/, /resume.pdf or /cv.pdf. The original HTML and PDF URLs also work. Set CHROME_BIN to use a local Chromium executable. The build replaces the generated _site directory. Keep source files outside it.
 
-[Résumé PDF](https://kat-titter.github.io/kat-titter/Katherine_Titterton_Resume.pdf) · [Full CV PDF](https://kat-titter.github.io/kat-titter/Katherine_Titterton_CV.pdf)
+## History
 
-<details>
-<summary>Build the documents</summary>
-
-Edit `resume.html` and `cv.html`, then run `./build.sh` with Python 3 and Chrome on macOS. The build checks publication references and résumé page fit before rendering both PDFs. `share.py` regenerates the preview images with Chrome and network access for fonts.
-
-</details>
+Commit messages were reworded on 2026-12-06 to describe the changes only; the files at every commit are unchanged.
