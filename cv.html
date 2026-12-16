@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="share/icon.svg">
 <link rel="apple-touch-icon" href="share/apple-touch-icon.png">
 <meta property="og:title" content="Katherine Titterton — Curriculum Vitae">
-<meta property="og:description" content="Curriculum vitae, publications and talks.">
+<meta property="og:description" content="Curriculum vitae, patents, publications and talks.">
 <meta property="og:url" content="https://kat-titter.github.io/kat-titter/cv.html">
 <meta property="og:type" content="profile">
 <meta property="og:image" content="https://kat-titter.github.io/kat-titter/share/card.png">
@@ -120,6 +120,15 @@
   @media screen{ .doc{ background:#fff; padding:0.7in 0.75in 0.6in; margin:12px auto; box-shadow:0 1px 6px rgba(0,0,0,.15); } }
   @media screen and (max-width:860px){ .doc{ padding:16px; margin:0; box-shadow:none; } }
   .plabel{ font-family:"IBM Plex Mono",Menlo,monospace; color:var(--muted); font-weight:400; margin-right:3pt; }
+
+  .grant-list a, .doc a[href="#patents"]{color:var(--ink);white-space:nowrap;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:2px}
+  .grant-list{ list-style:none; margin:0; padding:0; }
+  .grant-list li{ display:flex; gap:10pt; margin-bottom:3pt; break-inside:avoid; line-height:1.36; }
+  .grant-list a{ font:400 9pt/1.45 "IBM Plex Mono",Menlo,monospace; }
+  .grant-list span{ color:var(--muted); font:400 9pt/1.45 "IBM Plex Mono",Menlo,monospace; }
+  .grant-list p{ margin:0; color:var(--body); }
+  .grant-set{break-inside:avoid}
+  @media screen and (max-width:600px){.grant-list li{flex-wrap:wrap;gap:1pt 8pt;margin:0 0 8pt}.grant-list p{width:100%}}
 </style>
 </head>
 <body>
@@ -145,11 +154,14 @@
       <div class="meta"><span class="loc">San Francisco, CA</span><span class="dt">2023–2026</span></div>
     </div>
     <ul class="b">
-      <li>Oversaw assay development, QC and data generation for 10M+ Cell Painting images of 100,000+ compounds (nearly every commercial bioactive), the training data for models that predict bioactivity profiles from structure alone, before synthesis.</li>
-      <li>Invented two image-based bioactivity metrics that quantify compound-induced morphology change, one of which yielded a point of departure for bioactivity roughly one-tenth that of a conventional viability assay in an internal benchmark.</li>
-      <li>Turned this class of metrics into top predictors in a drug-induced liver injury (DILI) model (AUC 0.92) and into the dataset's QC check for batch drift.</li>
-      <li>Led annotation design, QC and PyTorch U-Net segmentation of the dataset, benchmarked against Segment Anything (SAM) and in production for over a year.</li>
+      <li>Led assay development and QC for 10M+ Cell Painting images of 100,000+ compounds to train models that predict bioactivity from molecular structure before synthesis.</li>
+      <li>Invented two image-based bioactivity metrics. In an internal benchmark, one detected changes in cell morphology at roughly one-tenth the concentration required by a conventional viability assay.</li>
+      <li>Used these metrics to flag batch drift and predict drug-induced liver injury (DILI, model AUC 0.92).</li>
+      <li>Created example annotations, walked vendors through the labeling criteria and reviewed their segmentation masks for consistency.</li>
+      <li>Trained and evaluated models for nuclei and other cell structures. Tested Cellpose and multiple U-Net variants, including a two-class U-Net.</li>
+      <li>Benchmarked the PyTorch U-Net against SAM. The U-Net ran in production for over a year.</li>
       <li>Shaped scientific product direction as the company's first technical hire.</li>
+      <li>Co-invented methods for toxicity prediction and molecular design covered by <a href="#patents">four granted US patents</a>.</li>
     </ul>
     <p class="pubs">Nat Commun 2026 <span class="ref"><a href="#pub4">[4]</a></span><span class="sep"> </span>Cell Syst 2026 <span class="ref"><a href="#pub3">[3]</a></span><span class="sep"> </span>bioRxiv 2026 <span class="ref"><a href="#pre1">[P1]</a></span></p>
   </div>
@@ -238,6 +250,16 @@
   <ol class="cites">
     <li id="pre1">Ollitrault G, Mitchell CA, Ferguson SS, Roe AL, White B, <b>Titterton K</b>, Ewald J. Cell Painting and machine learning for mechanistic profiling of hepatotoxic botanicals and their constituents. <i>bioRxiv</i>. 2026. <a href="https://doi.org/10.64898/2026.10.05.756246">doi:10.64898/2026.10.05.756246</a> <span class="inst">Axiom Bio</span></li>
   </ol>
+
+  <section class="grant-set">
+    <h2 id="patents">US patents (co-inventor) <span class="ids">AxiomBio, Inc.</span></h2>
+    <ul class="grant-list">
+      <li><a href="https://patents.justia.com/patent/12776391" aria-label="US patent 12,776,391">12,776,391</a><span>Granted&nbsp;2026</span><p>Liver toxicity training data from hepatocyte images and biochemical measurements</p></li>
+      <li><a href="https://patents.justia.com/patent/12755815" aria-label="US patent 12,755,815">12,755,815</a><span>Granted&nbsp;2026</span><p>Comparing predicted dose–response curves after replacing molecular fragments</p></li>
+      <li><a href="https://patents.justia.com/patent/12437846" aria-label="US patent 12,437,846">12,437,846</a><span>Granted&nbsp;2025</span><p>Identifying molecular fragments that drive predicted toxicity</p></li>
+      <li><a href="https://patents.justia.com/patent/12367951" aria-label="US patent 12,367,951">12,367,951</a><span>Granted&nbsp;2025</span><p>Selecting bioisosteric replacements and predicting their effects on toxicity</p></li>
+    </ul>
+  </section>
 
   <h2>Talks &amp; posters</h2>
   <ol class="cites talks" start="9">
