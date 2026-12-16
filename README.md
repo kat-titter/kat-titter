@@ -11,3 +11,7 @@ Web: https://kat-titter.github.io/kat-titter/ (resume) · [CV](https://kat-titte
 | `check_refs.py`, `measure_fit.py` | Build checks: publication numbers and order match across both; resume fits two pages |
 
 Body text 10pt, all text WCAG AA contrast. Publications checked against PubMed / Crossref. ORCID: [0009-0008-3579-1793](https://orcid.org/0009-0008-3579-1793).
+
+## History
+
+Commit messages were reworded on 2026-12-06 to describe the changes only; the files at every commit are unchanged.
