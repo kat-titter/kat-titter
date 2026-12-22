@@ -1,1 +1,6 @@
 .claude/worktrees/
+.edit-backups/
+.*.pdf.new
+# tailored résumé variants stay local: their sources and PDFs
+resume_*.html
+Katherine_Titterton_Resume_*.pdf
