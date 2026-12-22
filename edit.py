@@ -8,7 +8,7 @@ Chrome and copies it to ~/Documents/resume/ when macOS lets this process
 replace the file there (the app's preview pane does not; a Terminal run may). The file as it was goes to
 .edit-backups/ first.
 """
-import json, re, shutil, subprocess, sys, threading, time
+import hashlib, html, json, re, shutil, subprocess, sys, threading, time
 from html.parser import HTMLParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -17,7 +17,7 @@ from measure_fit import CH, print_layout
 ROOT = Path(__file__).resolve().parent  # absolute, so the PDF route works from any working directory
 PORT = 8790  # one past the 878x studio ports, out of their way
 HOSTS = {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}  # any other Host or Origin is refused (DNS rebinding)
-SAVING = threading.Lock()  # one save at a time, so the mtime check and the write cannot interleave
+SAVING = threading.Lock()  # one save at a time, so the version check and the write cannot interleave
 OUT = Path.home() / "Documents/resume"
 # What is editable: (tag, parent tag, parent class) for list items, (tag, own class) for single blocks.
 LISTS = {("li", "ul", "b"), ("p", "div", "skills")}  # items here can also be added, deleted and moved
@@ -102,6 +102,11 @@ def parse(src):
     return [u for u in units if u not in outer], p.lists
 
 
+def version(src):
+    """A token for the exact text a page was built from: a save is refused unless the file still holds that text."""
+    return hashlib.sha256(src.encode()).hexdigest()[:16]
+
+
 def served(f):
     """The file in print layout with data-ek on each editable element and the editor attached; nothing here is saved."""
     src = (ROOT / f).read_text(encoding="utf-8")
@@ -112,8 +117,7 @@ def served(f):
         extra = f' data-ek="{k}" data-kind="{u["kind"]}"' + (f' data-list="{u["list"]}"' if u["kind"] == "list" else "")
         out = out[:at] + extra + out[at:]
     out = print_layout(out)
-    stamp = str((ROOT / f).stat().st_mtime_ns)  # a string: ns times overflow a JS number
-    boot = f"<script>window.EDIT={json.dumps({'file': f, 'mtime': stamp, 'files': files(), 'pdf': pdf_name(f)})}</script>"
+    boot = f"<script>window.EDIT={json.dumps({'file': f, 'mtime': version(src), 'files': files(), 'pdf': pdf_name(f)})}</script>"
     return out.replace("</body>", boot + EDITOR + "</body>")
 
 
@@ -125,6 +129,11 @@ def clean(inner):
     """contenteditable leftovers out: a trailing <br>, &nbsp; between words, the editor's own attributes."""
     inner = re.sub(r"(<br\s*/?>|\s)+$", "", inner.replace("&nbsp;", " ").replace(" ", " "))
     return re.sub(r' (contenteditable|data-ek|data-kind|data-list|spellcheck)="[^"]*"', "", inner).strip()
+
+
+def blank(inner):
+    """True when nothing readable is left: no text, only tags such as an empty <i></i> or a <br>."""
+    return not html.unescape(re.sub(r"<[^>]*>", "", clean(inner))).strip()
 
 
 def keep(src, u, inner):
@@ -144,9 +153,9 @@ def save(f, mtime, edits, lists):
 
 def _save(f, mtime, edits, lists):
     path = ROOT / f
-    if str(path.stat().st_mtime_ns) != mtime:
-        return {"ok": False, "msg": f"{f} changed on disk since you opened it: reload to get the new text first."}
     src = path.read_text(encoding="utf-8")
+    if version(src) != mtime:
+        return {"ok": False, "msg": f"{f} changed on disk since you opened it: reload to get the new text first."}
     units, spans = parse(src)
     patches = []  # (start, end, text), applied from the end
     in_lists = {int(k) for k in lists}
@@ -154,7 +163,7 @@ def _save(f, mtime, edits, lists):
         u = units[int(k)]
         if u["kind"] == "list" and u["list"] in in_lists:
             continue  # rebuilt with its list below
-        if not clean(inner):
+        if blank(inner):
             if u["kind"] != "list":
                 return {"ok": False, "msg": "a project line, description or citation cannot be empty: type its text or undo"}
             start = len(src[:u["start"]].rstrip(" \t"))  # the bullet and the indent before it
@@ -171,7 +180,7 @@ def _save(f, mtime, edits, lists):
         tag = old[0]["tag"]
         parts = []
         for ek, inner, cls in items:
-            if not clean(inner):
+            if blank(inner):
                 continue  # emptied = deleted
             if ek is not None:
                 u = units[int(ek)]
@@ -186,7 +195,11 @@ def _save(f, mtime, edits, lists):
     backup.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(path, backup / f"{path.stem}.{time.strftime('%Y%m%d-%H%M%S')}.html")
     path.write_text(src, encoding="utf-8")
-    return {"ok": True, "mtime": str(path.stat().st_mtime_ns), **render(f)}
+    try:  # the HTML is saved: a PDF problem is reported, never turned into a failed save
+        out = render(f)
+    except Exception as e:
+        out = {"pdf_msg": f"PDF step failed ({type(e).__name__}: {e})"}
+    return {"ok": True, "mtime": version(src), **out}
 
 
 def render(f):
@@ -204,7 +217,10 @@ def render(f):
         tmp.replace(OUT / pdf.name)
         copied = str(OUT / pdf.name)
     except OSError as e:
-        (OUT / f".{pdf.name}.new").unlink(missing_ok=True)
+        try:
+            (OUT / f".{pdf.name}.new").unlink(missing_ok=True)
+        except OSError:
+            pass
         copied = f"not copied to {OUT} ({e.strerror})"
     pages = len(re.findall(rb"/Type\s*/Page[^s]", pdf.read_bytes()))
     fit = ""
@@ -212,7 +228,8 @@ def render(f):
         r = subprocess.run([sys.executable, str(ROOT / "measure_fit.py"), f], capture_output=True, text=True, cwd=ROOT)
         fit = r.stdout.strip().split(": ", 1)[-1]
     refs = subprocess.run([sys.executable, str(ROOT / "check_refs.py")], capture_output=True, text=True, cwd=ROOT)
-    return {"pdf": pdf.name, "pages": pages, "fit": fit, "refs": (refs.stdout + refs.stderr).strip()[-300:],
+    return {"pdf": pdf.name, "pages": pages, "fit": fit, "refs_ok": refs.returncode == 0,
+            "refs": (refs.stdout + refs.stderr).strip()[-300:],
             "copied": copied}
 
 
@@ -272,7 +289,7 @@ EDITOR = r"""
   [data-ek]:hover{outline-color:#c8c8c8}
   [data-ek][contenteditable]{outline:1.5px solid #ec3c6e; background:#fff7f9}
   [data-ek].dirty{background:#fff3c4}
-  [data-ek].wrap{box-shadow:-6px 0 0 -3px #ec3c6e}
+  [data-ek].wrap,.entry-head.wrap{box-shadow:-6px 0 0 -3px #ec3c6e}
   [data-kind=list]{position:relative}
   [data-kind=list]::after{content:"⠿"; position:absolute; left:-30px; top:0; width:16px; text-align:center; color:#bbb;
     cursor:grab; opacity:0; font-size:12px; user-select:none}
@@ -319,6 +336,7 @@ function measure(){
   let wraps=0;
   document.querySelectorAll('.page.first [data-kind=list], .page.first .entry-head [data-ek]').forEach(el=>{
     const max=el.classList.contains('two')?2:1, w=el.tagName!=='SPAN'&&lines(el)>max; el.classList.toggle('wrap',w); wraps+=w; });
+  document.querySelectorAll('.page.first .entry-head').forEach(h=>{ const w=h.getBoundingClientRect().height>ROW; h.classList.toggle('wrap',w); wraps+=w; });
   const over=[...document.querySelectorAll('.pgauge.over')].length;
   $('#efit').innerHTML=(over||wraps)?`<span class=over>${over?over+' page over':''}${over&&wraps?' · ':''}${wraps?wraps+' bullet'+(wraps>1?'s':'')+' wrapped':''}</span>`:document.querySelector('.page')?'<span class=okc>fits</span>':'<span class=k>no fixed pages</span>';
   const n=dirty(); $('#estat').textContent=n?`${n} unsaved`:'no edits'; $('#esave').disabled=!n;
@@ -337,7 +355,7 @@ document.addEventListener('paste',e=>{ if(!e.target.closest?.('[data-ek]')) retu
 let nid=0;
 document.addEventListener('keydown',e=>{
   if((e.metaKey||e.ctrlKey)&&e.key==='s'){ e.preventDefault(); save(); return; }
-  const el=e.target.closest?.('[data-ek]'); if(!el) return;
+  const el=e.target.closest?.('[data-ek]'); if(!el||saving) return;
   if(e.key==='Escape'){ el.blur(); return; }
   if(e.key==='Enter'){ e.preventDefault();
     if(el.dataset.kind!=='list') { el.blur(); return; }
@@ -357,7 +375,7 @@ const armDrag=el=>{ el.draggable=true; };
 document.querySelectorAll('[data-kind=list]').forEach(armDrag);
 new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>n.dataset?.kind==='list'&&armDrag(n)))).observe(document.body,{childList:true,subtree:true});
 document.addEventListener('dragstart',e=>{ const el=e.target.closest?.('[data-kind=list]');
-  if(!el||el.isContentEditable){ if(el) e.preventDefault(); return; }
+  if(!el||saving||el.isContentEditable){ if(el) e.preventDefault(); return; }
   dragged=el; el.classList.add('dragging'); e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',''); });
 document.addEventListener('dragover',e=>{ if(!dragged) return; const el=e.target.closest?.('[data-kind=list]');
   if(!el||el===dragged||el.dataset.list!==dragged.dataset.list) return; e.preventDefault();
@@ -379,11 +397,12 @@ async function save(){
   if(!r.ok){ saving=false; $('#emsg').textContent=r.msg; $('#emsg').className='over'; measure(); return; }
   const pdf=r.pdf?`${r.pdf} (${r.pages} pages)`:(r.pdf_msg||'no PDF');
   const copied=!r.copied?'':r.copied.startsWith('/')?' · copied to ~/Documents/resume':' · '+r.copied;
-  sessionStorage.setItem('emsg',`saved ${E.file} → ${pdf}${r.fit?' · '+r.fit:''}${copied}`);
+  const refs=r.refs_ok===false?' · REFERENCES BROKEN: '+r.refs:'';
+  sessionStorage.setItem('emsg',`saved ${E.file} → ${pdf}${r.fit?' · '+r.fit:''}${refs}${copied}`);
   document.querySelectorAll('.dirty').forEach(el=>el.classList.remove('dirty')); touchedLists.clear();
   location.reload();  // at once: the page must show the saved file before anything else is typed
 }
-const last=sessionStorage.getItem('emsg'); if(last){ sessionStorage.removeItem('emsg'); $('#emsg').textContent=last; $('#emsg').className=/OVER|no PDF|not copied/.test(last)?'over':'okc'; }
+const last=sessionStorage.getItem('emsg'); if(last){ sessionStorage.removeItem('emsg'); $('#emsg').textContent=last; $('#emsg').className=/OVER|no PDF|not copied|failed|BROKEN/.test(last)?'over':'okc'; }
 window.addEventListener('beforeunload',e=>{ if(dirty()) e.preventDefault(); });
 document.fonts.ready.then(measure); measure();
 })();
