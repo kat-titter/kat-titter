@@ -212,17 +212,21 @@ def _save(f, mtime, edits, lists):
 def render(f):
     """Render the PDF next to the HTML (as build.sh does), copy it to ~/Documents/resume, and report pages and fit.
 
-    Chrome writes to a temp file first, and only a real PDF replaces the old one, so a failed render never leaves a
+    Chrome writes to a temp file first, and only a whole PDF (header, pages, end marker) replaces the old one, so a failed render never leaves a
     blank PDF behind. The fit and reference checks are reported on their own: one failing hides nothing else.
     """
     pdf = ROOT / pdf_name(f)
     fresh = ROOT / f".{pdf.name}.new"
     fresh.unlink(missing_ok=True)
-    r = subprocess.run([CH, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", f"--print-to-pdf={fresh}",
-                        (ROOT / f).as_uri()], capture_output=True, timeout=STEP_S)
+    try:
+        r = subprocess.run([CH, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", f"--print-to-pdf={fresh}",
+                            (ROOT / f).as_uri()], capture_output=True, timeout=STEP_S)
+    except subprocess.TimeoutExpired:
+        fresh.unlink(missing_ok=True)
+        return {"pdf_msg": f"Chrome timed out after {STEP_S} s; the old PDF is kept"}
     data = fresh.read_bytes() if fresh.exists() else b""
     pages = len(re.findall(rb"/Type\s*/Page[^s]", data))
-    if r.returncode or not data.startswith(b"%PDF") or not pages:
+    if r.returncode or not data.startswith(b"%PDF") or b"%%EOF" not in data[-1024:] or not pages:
         fresh.unlink(missing_ok=True)
         return {"pdf_msg": f"Chrome wrote no PDF (exit {r.returncode}); the old PDF is kept"}
     fresh.replace(pdf)
@@ -397,17 +401,22 @@ let dragged=null;
 const armDrag=el=>{ el.draggable=true; };
 document.querySelectorAll('[data-kind=list]').forEach(armDrag);
 new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>n.dataset?.kind==='list'&&armDrag(n)))).observe(document.body,{childList:true,subtree:true});
+let dragFrom=null;  // where the bullet sat when the drag began, to put it back if the drag is cancelled
 document.addEventListener('dragstart',e=>{ const el=e.target.closest?.('[data-kind=list]');
   if(!el||saving||el.isContentEditable){ if(el) e.preventDefault(); return; }
-  dragged=el; el.classList.add('dragging'); e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',''); });
-document.addEventListener('dragover',e=>{ if(!dragged) return; const el=e.target.closest?.('[data-kind=list]');
-  if(!el||el===dragged||el.dataset.list!==dragged.dataset.list) return; e.preventDefault();
+  dragged=el; dragFrom={box:el.parentElement, next:el.nextSibling}; el.classList.add('dragging');
+  e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',''); });
+document.addEventListener('dragover',e=>{ if(!dragged||!dragged.parentElement.contains(e.target)) return;
+  e.preventDefault(); e.dataTransfer.dropEffect='move';  // anywhere in its own list is a valid drop
+  const el=e.target.closest?.('[data-kind=list]');
+  if(!el||el===dragged||el.dataset.list!==dragged.dataset.list) return;
   const r=el.getBoundingClientRect(); (e.clientY<r.top+r.height/2)?el.before(dragged):el.after(dragged); });
 document.addEventListener('drop',e=>{ if(dragged) e.preventDefault(); });
-document.addEventListener('dragend',()=>{ if(!dragged) return; dragged.classList.remove('dragging');
+document.addEventListener('dragend',e=>{ if(!dragged) return; dragged.classList.remove('dragging');
+  if(e.dataTransfer?.dropEffect!=='move') dragFrom.box.insertBefore(dragged,dragFrom.next);  // Esc or dropped outside: undo
   const ids=[...document.querySelectorAll(`[data-list="${dragged.dataset.list}"]`)].map(x=>x.dataset.ek).join();
   if(ids!==listOrig[dragged.dataset.list].join()) touchedLists.add(dragged.dataset.list); else touchedLists.delete(dragged.dataset.list);
-  dragged=null; measure(); });
+  dragged=null; dragFrom=null; measure(); });
 async function save(){
   if(!dirty()) return;
   document.activeElement?.blur?.();
