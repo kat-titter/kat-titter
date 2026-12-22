@@ -17,6 +17,7 @@ from measure_fit import CH, print_layout
 ROOT = Path(__file__).resolve().parent  # absolute, so the PDF route works from any working directory
 PORT = 8790  # one past the 878x studio ports, out of their way
 HOSTS = {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}  # any other Host or Origin is refused (DNS rebinding)
+STEP_S = 120  # each of Chrome, measure_fit and check_refs; a hung step must not hold the save lock forever
 SAVING = threading.Lock()  # one save at a time, so the version check and the write cannot interleave
 OUT = Path.home() / "Documents/resume"
 # What is editable: (tag, parent tag, parent class) for list items, (tag, own class) for single blocks.
@@ -128,7 +129,8 @@ def files():
 def clean(inner):
     """contenteditable leftovers out: a trailing <br>, &nbsp; between words, the editor's own attributes."""
     inner = re.sub(r"(<br\s*/?>|\s)+$", "", inner.replace("&nbsp;", " ").replace(" ", " "))
-    return re.sub(r' (contenteditable|data-ek|data-kind|data-list|spellcheck)="[^"]*"', "", inner).strip()
+    own = r' (contenteditable|data-ek|data-kind|data-list|spellcheck)="[^"]*"'
+    return re.sub(r"<[^>]*>", lambda m: re.sub(own, "", m.group(0)), inner).strip()  # inside tags only: text may say spellcheck="false"
 
 
 def blank(inner):
@@ -174,6 +176,9 @@ def _save(f, mtime, edits, lists):
         sp = spans[int(lid)]
         old = sp["items"]
         body = src[sp["start"]:sp["end"]]
+        between = [src[a["end"]:b["start"]] for a, b in zip([{"end": sp["start"]}] + old, old + [{"start": sp["end"]}])]
+        if any(x.strip() for x in between):  # rebuilding would drop it
+            return {"ok": False, "msg": "this list holds a comment or other markup between bullets: move bullets in the HTML itself"}
         lead = re.match(r"\s*", body).group(0)
         tail = re.search(r"\s*$", body).group(0)
         sep = src[old[0]["end"]:old[1]["start"]] if len(old) > 1 else lead or "\n"
@@ -193,7 +198,7 @@ def _save(f, mtime, edits, lists):
         src = src[:a] + text + src[b:]
     backup = ROOT / ".edit-backups"  # git-ignored; inside the repo because a preview-launched server cannot write ~/Documents
     backup.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(path, backup / f"{path.stem}.{time.strftime('%Y%m%d-%H%M%S')}.html")
+    shutil.copyfile(path, backup / f"{path.stem}.{time.strftime('%Y%m%d-%H%M%S')}.{time.time_ns() % 10**9:09d}.html")
     path.write_text(src, encoding="utf-8")
     try:  # the HTML is saved: a PDF problem is reported, never turned into a failed save
         out = render(f)
@@ -207,7 +212,7 @@ def render(f):
     pdf = ROOT / pdf_name(f)
     t = time.time()
     subprocess.run([CH, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", f"--print-to-pdf={pdf}",
-                    (ROOT / f).as_uri()], capture_output=True)
+                    (ROOT / f).as_uri()], capture_output=True, timeout=STEP_S)
     if not pdf.exists() or pdf.stat().st_mtime < t:
         return {"pdf_msg": "Chrome wrote no PDF"}
     try:  # bytes only: copying macOS metadata onto an existing file in ~/Documents can be refused
@@ -225,9 +230,12 @@ def render(f):
     pages = len(re.findall(rb"/Type\s*/Page[^s]", pdf.read_bytes()))
     fit = ""
     if f.startswith("resume"):
-        r = subprocess.run([sys.executable, str(ROOT / "measure_fit.py"), f], capture_output=True, text=True, cwd=ROOT)
-        fit = r.stdout.strip().split(": ", 1)[-1]
-    refs = subprocess.run([sys.executable, str(ROOT / "check_refs.py")], capture_output=True, text=True, cwd=ROOT)
+        r = subprocess.run([sys.executable, str(ROOT / "measure_fit.py"), f], capture_output=True, text=True, cwd=ROOT,
+                           timeout=STEP_S)
+        fit = r.stdout.strip().split(": ", 1)[-1] if r.returncode in (0, 1) and r.stdout.strip() else \
+            f"fit check FAILED to run (exit {r.returncode})"
+    refs = subprocess.run([sys.executable, str(ROOT / "check_refs.py")], capture_output=True, text=True, cwd=ROOT,
+                          timeout=STEP_S)
     return {"pdf": pdf.name, "pages": pages, "fit": fit, "refs_ok": refs.returncode == 0,
             "refs": (refs.stdout + refs.stderr).strip()[-300:],
             "copied": copied}
@@ -402,7 +410,7 @@ async function save(){
   document.querySelectorAll('.dirty').forEach(el=>el.classList.remove('dirty')); touchedLists.clear();
   location.reload();  // at once: the page must show the saved file before anything else is typed
 }
-const last=sessionStorage.getItem('emsg'); if(last){ sessionStorage.removeItem('emsg'); $('#emsg').textContent=last; $('#emsg').className=/OVER|no PDF|not copied|failed|BROKEN/.test(last)?'over':'okc'; }
+const last=sessionStorage.getItem('emsg'); if(last){ sessionStorage.removeItem('emsg'); $('#emsg').textContent=last; $('#emsg').className=/OVER|FAILED|no PDF|not copied|failed|BROKEN/.test(last)?'over':'okc'; }
 window.addEventListener('beforeunload',e=>{ if(dirty()) e.preventDefault(); });
 document.fonts.ready.then(measure); measure();
 })();
