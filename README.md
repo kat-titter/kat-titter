@@ -22,6 +22,6 @@ Four grants assigned to AxiomBio, Inc.
 <details>
 <summary>Build the documents</summary>
 
-Edit `resume.html` and `cv.html`, then run `./build.sh` with Python 3 and Chrome on macOS. The build checks publication references and résumé page fit before rendering both PDFs. `share.py` regenerates the preview images with Chrome and network access for fonts.
+Edit `resume.html` and `cv.html`, then run `./build.sh` with Python 3 and Chrome on macOS. The build checks publication references and résumé page fit before rendering both PDFs. To edit bullet by bullet instead, run `python3 edit.py` and open http://localhost:8790: click a line to edit it, drag ⠿ to reorder, and ⌘S saves the HTML and renders the PDF, with page fit shown as you type. `share.py` regenerates the preview images with Chrome and network access for fonts.
 
 </details>
