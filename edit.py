@@ -199,6 +199,8 @@ def _save(f, mtime, edits, lists):
     backup = ROOT / ".edit-backups"  # git-ignored; inside the repo because a preview-launched server cannot write ~/Documents
     backup.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(path, backup / f"{path.stem}.{time.strftime('%Y%m%d-%H%M%S')}.{time.time_ns() % 10**9:09d}.html")
+    if version(path.read_text(encoding="utf-8")) != mtime:  # changed while this save was being built
+        return {"ok": False, "msg": f"{f} changed on disk during the save: nothing written; reload and redo the edit."}
     path.write_text(src, encoding="utf-8")
     try:  # the HTML is saved: a PDF problem is reported, never turned into a failed save
         out = render(f)
@@ -208,13 +210,22 @@ def _save(f, mtime, edits, lists):
 
 
 def render(f):
-    """Render the PDF next to the HTML (as build.sh does), copy it to ~/Documents/resume, and report pages and fit."""
+    """Render the PDF next to the HTML (as build.sh does), copy it to ~/Documents/resume, and report pages and fit.
+
+    Chrome writes to a temp file first, and only a real PDF replaces the old one, so a failed render never leaves a
+    blank PDF behind. The fit and reference checks are reported on their own: one failing hides nothing else.
+    """
     pdf = ROOT / pdf_name(f)
-    t = time.time()
-    subprocess.run([CH, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", f"--print-to-pdf={pdf}",
-                    (ROOT / f).as_uri()], capture_output=True, timeout=STEP_S)
-    if not pdf.exists() or pdf.stat().st_mtime < t:
-        return {"pdf_msg": "Chrome wrote no PDF"}
+    fresh = ROOT / f".{pdf.name}.new"
+    fresh.unlink(missing_ok=True)
+    r = subprocess.run([CH, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", f"--print-to-pdf={fresh}",
+                        (ROOT / f).as_uri()], capture_output=True, timeout=STEP_S)
+    data = fresh.read_bytes() if fresh.exists() else b""
+    pages = len(re.findall(rb"/Type\s*/Page[^s]", data))
+    if r.returncode or not data.startswith(b"%PDF") or not pages:
+        fresh.unlink(missing_ok=True)
+        return {"pdf_msg": f"Chrome wrote no PDF (exit {r.returncode}); the old PDF is kept"}
+    fresh.replace(pdf)
     try:  # bytes only: copying macOS metadata onto an existing file in ~/Documents can be refused
         OUT.mkdir(parents=True, exist_ok=True)
         tmp = OUT / f".{pdf.name}.new"  # a new file then a rename: macOS may refuse an overwrite in place
@@ -227,18 +238,22 @@ def render(f):
         except OSError:
             pass
         copied = f"not copied to {OUT} ({e.strerror})"
-    pages = len(re.findall(rb"/Type\s*/Page[^s]", pdf.read_bytes()))
-    fit = ""
+    out = {"pdf": pdf.name, "pages": pages, "fit": "", "copied": copied}
     if f.startswith("resume"):
-        r = subprocess.run([sys.executable, str(ROOT / "measure_fit.py"), f], capture_output=True, text=True, cwd=ROOT,
-                           timeout=STEP_S)
-        fit = r.stdout.strip().split(": ", 1)[-1] if r.returncode in (0, 1) and r.stdout.strip() else \
-            f"fit check FAILED to run (exit {r.returncode})"
-    refs = subprocess.run([sys.executable, str(ROOT / "check_refs.py")], capture_output=True, text=True, cwd=ROOT,
-                          timeout=STEP_S)
-    return {"pdf": pdf.name, "pages": pages, "fit": fit, "refs_ok": refs.returncode == 0,
-            "refs": (refs.stdout + refs.stderr).strip()[-300:],
-            "copied": copied}
+        r = check([str(ROOT / "measure_fit.py"), f])
+        out["fit"] = r.stdout.strip().split(": ", 1)[-1] if r.returncode in (0, 1) and r.stdout.strip() else \
+            f"fit check FAILED to run ({r.stderr.strip()[-120:] or f'exit {r.returncode}'})"
+    r = check([str(ROOT / "check_refs.py")])
+    out["refs_ok"], out["refs"] = r.returncode == 0, (r.stdout + r.stderr).strip()[-300:]
+    return out
+
+
+def check(args):
+    """Run one of the repo's check scripts; a timeout comes back as a failed run, not an exception."""
+    try:
+        return subprocess.run([sys.executable] + args, capture_output=True, text=True, cwd=ROOT, timeout=STEP_S)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(args, -1, "", f"timed out after {STEP_S} s")
 
 
 class Handler(BaseHTTPRequestHandler):
