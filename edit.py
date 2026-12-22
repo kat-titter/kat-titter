@@ -128,7 +128,8 @@ def files():
 
 def clean(inner):
     """contenteditable leftovers out: a trailing <br>, &nbsp; between words, the editor's own attributes."""
-    inner = re.sub(r"(<br\s*/?>|\s)+$", "", inner.replace("&nbsp;", " ").replace(" ", " "))
+    inner = re.sub(r"(&nbsp;|\u00a0)(?= |$)|(?<= )(&nbsp;|\u00a0)", " ", inner)  # typed double or trailing spaces
+    inner = re.sub(r"(<br\s*/?>|\s|&nbsp;)+$", "", inner)
     own = r' (contenteditable|data-ek|data-kind|data-list|spellcheck)="[^"]*"'
     return re.sub(r"<[^>]*>", lambda m: re.sub(own, "", m.group(0)), inner).strip()  # inside tags only: text may say spellcheck="false"
 
@@ -296,10 +297,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(403, json.dumps({"ok": False, "msg": "forbidden"}), "application/json")
         if self.path != "/save":
             return self.send(404, "not found", "text/plain")
-        d = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        if d["file"] not in files():
-            return self.send(400, json.dumps({"ok": False, "msg": "unknown file"}), "application/json")
         try:
+            d = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+            if d.get("file") not in files():
+                return self.send(400, json.dumps({"ok": False, "msg": "unknown file"}), "application/json")
             r = save(d["file"], d["mtime"], d.get("edits", {}), d.get("lists", {}))
         except Exception as e:  # report, keep the server up
             r = {"ok": False, "msg": f"{type(e).__name__}: {e}"}
@@ -345,6 +346,7 @@ EDITOR = r"""
 (()=>{
 const E=window.EDIT, BUDGET=1052, ROW=20, $=s=>document.querySelector(s);
 const sel=$('#efile'); E.files.forEach(f=>sel.add(new Option(f,f,false,f===E.file)));
+$('#esave').onclick=()=>save();
 sel.onchange=()=>{ if(!dirty()||confirm('Discard unsaved edits?')) location.href='/'+sel.value; else sel.value=E.file; };
 $('#epdf').href='/'+E.pdf;
 const orig=new Map(); document.querySelectorAll('[data-ek]').forEach(el=>orig.set(el.dataset.ek,el.innerHTML));
