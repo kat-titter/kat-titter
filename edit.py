@@ -436,7 +436,7 @@ async function save(){
   document.querySelectorAll('.dirty').forEach(el=>el.classList.remove('dirty')); touchedLists.clear();
   location.reload();  // at once: the page must show the saved file before anything else is typed
 }
-const last=sessionStorage.getItem('emsg'); if(last){ sessionStorage.removeItem('emsg'); $('#emsg').textContent=last; $('#emsg').className=/OVER|FAILED|no PDF|not copied|failed|BROKEN/.test(last)?'over':'okc'; }
+const last=sessionStorage.getItem('emsg'); if(last){ sessionStorage.removeItem('emsg'); $('#emsg').textContent=last; $('#emsg').className=/OVER|FAILED|no PDF|timed out|not copied|failed|BROKEN/.test(last)?'over':'okc'; }
 window.addEventListener('beforeunload',e=>{ if(dirty()) e.preventDefault(); });
 document.fonts.ready.then(measure); measure();
 })();
