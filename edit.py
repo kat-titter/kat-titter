@@ -8,14 +8,16 @@ Chrome and copies it to ~/Documents/resume/ when macOS lets this process
 replace the file there (the app's preview pane does not; a Terminal run may). The file as it was goes to
 .edit-backups/ first.
 """
-import json, re, shutil, subprocess, sys, time
+import json, re, shutil, subprocess, sys, threading, time
 from html.parser import HTMLParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from measure_fit import CH, print_layout
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parent  # absolute, so the PDF route works from any working directory
 PORT = 8790  # one past the 878x studio ports, out of their way
+HOSTS = {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}  # any other Host or Origin is refused (DNS rebinding)
+SAVING = threading.Lock()  # one save at a time, so the mtime check and the write cannot interleave
 OUT = Path.home() / "Documents/resume"
 # What is editable: (tag, parent tag, parent class) for list items, (tag, own class) for single blocks.
 LISTS = {("li", "ul", "b"), ("p", "div", "skills")}  # items here can also be added, deleted and moved
@@ -132,7 +134,15 @@ def keep(src, u, inner):
 
 
 def save(f, mtime, edits, lists):
-    """edits: {ek: inner html}; lists: {list id: [ek or null, inner html, class]} for lists whose items changed."""
+    """edits: {ek: inner html}; lists: {list id: [ek or null, inner html, class]} for lists whose items changed.
+
+    An emptied bullet is deleted; an emptied line of any other kind is refused rather than written blank.
+    """
+    with SAVING:
+        return _save(f, mtime, edits, lists)
+
+
+def _save(f, mtime, edits, lists):
     path = ROOT / f
     if str(path.stat().st_mtime_ns) != mtime:
         return {"ok": False, "msg": f"{f} changed on disk since you opened it: reload to get the new text first."}
@@ -144,6 +154,12 @@ def save(f, mtime, edits, lists):
         u = units[int(k)]
         if u["kind"] == "list" and u["list"] in in_lists:
             continue  # rebuilt with its list below
+        if not clean(inner):
+            if u["kind"] != "list":
+                return {"ok": False, "msg": "a project line, description or citation cannot be empty: type its text or undo"}
+            start = len(src[:u["start"]].rstrip(" \t"))  # the bullet and the indent before it
+            patches.append((start - (src[start - 1:start] == "\n"), u["end"], ""))
+            continue
         patches.append((u["inner"], u["end_inner"], keep(src, u, inner)))
     for lid, items in lists.items():
         sp = spans[int(lid)]
@@ -212,7 +228,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
+    def foreign(self):
+        """True for a request from any page but the editor's own (a rebound DNS name, another site's fetch)."""
+        origin = self.headers.get("Origin")
+        return self.headers.get("Host") not in HOSTS or (origin is not None and origin.split("//")[-1] not in HOSTS)
+
     def do_GET(self):
+        if self.foreign():
+            return self.send(403, "forbidden", "text/plain")
         p = self.path.split("?")[0].lstrip("/")
         if p in ("", "edit"):
             p = "resume.html"
@@ -225,6 +248,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, "not found", "text/plain")
 
     def do_POST(self):
+        if self.foreign():
+            return self.send(403, json.dumps({"ok": False, "msg": "forbidden"}), "application/json")
         if self.path != "/save":
             return self.send(404, "not found", "text/plain")
         d = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -295,11 +320,12 @@ function measure(){
   document.querySelectorAll('.page.first [data-kind=list], .page.first .entry-head [data-ek]').forEach(el=>{
     const max=el.classList.contains('two')?2:1, w=el.tagName!=='SPAN'&&lines(el)>max; el.classList.toggle('wrap',w); wraps+=w; });
   const over=[...document.querySelectorAll('.pgauge.over')].length;
-  $('#efit').innerHTML=(over||wraps)?`<span class=over>${over?over+' page over':''}${over&&wraps?' · ':''}${wraps?wraps+' bullet'+(wraps>1?'s':'')+' wrapped':''}</span>`:'<span class=okc>fits</span>';
+  $('#efit').innerHTML=(over||wraps)?`<span class=over>${over?over+' page over':''}${over&&wraps?' · ':''}${wraps?wraps+' bullet'+(wraps>1?'s':'')+' wrapped':''}</span>`:document.querySelector('.page')?'<span class=okc>fits</span>':'<span class=k>no fixed pages</span>';
   const n=dirty(); $('#estat').textContent=n?`${n} unsaved`:'no edits'; $('#esave').disabled=!n;
 }
 function mark(el){ if(!el.dataset.ek.startsWith('n')) el.classList.toggle('dirty',el.innerHTML!==orig.get(el.dataset.ek)); measure(); }
-function edit(el){ if(el.isContentEditable) return; el.contentEditable='true'; el.spellcheck=true; el.focus(); }
+let saving=false;  // no editing while a save is in flight: the reload after it would drop those keys
+function edit(el){ if(saving||el.isContentEditable) return; el.contentEditable='true'; el.spellcheck=true; el.focus(); }
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-ek]'); if(!el) return;
   if(e.target.closest('a')&&!el.isContentEditable) e.preventDefault();
@@ -347,13 +373,17 @@ async function save(){
   const edits={}; document.querySelectorAll('.dirty').forEach(el=>edits[el.dataset.ek]=el.innerHTML);
   const lists={}; touchedLists.forEach(id=>{ const items=[...document.querySelectorAll(`[data-list="${id}"]`)];
     lists[id]=items.map(el=>[el.dataset.ek.startsWith('n')?null:el.dataset.ek, el.innerHTML, el.dataset.ek.startsWith('n')?'':null]); });
-  $('#esave').disabled=true; $('#emsg').textContent='saving, rendering PDF…'; $('#emsg').className='k';
-  const r=await (await fetch('/save',{method:'POST',body:JSON.stringify({file:E.file,mtime:E.mtime,edits,lists})})).json();
-  if(!r.ok){ $('#emsg').textContent=r.msg; $('#emsg').className='over'; measure(); return; }
-  $('#emsg').className='okc';
-  $('#emsg').textContent=`saved ${E.file} → ${r.pdf||'no PDF'} (${r.pages} pages)${r.fit?' · '+r.fit:''} · ${r.copied.startsWith('/')?'copied to ~/Documents/resume':r.copied}`;
-  E.mtime=r.mtime; setTimeout(()=>location.reload(),1600);
+  saving=true; $('#esave').disabled=true; $('#emsg').textContent='saving, rendering PDF…'; $('#emsg').className='k';
+  let r; try{ r=await (await fetch('/save',{method:'POST',body:JSON.stringify({file:E.file,mtime:E.mtime,edits,lists})})).json(); }
+  catch(err){ r={ok:false,msg:'the editor server did not answer: is edit.py still running?'}; }
+  if(!r.ok){ saving=false; $('#emsg').textContent=r.msg; $('#emsg').className='over'; measure(); return; }
+  const pdf=r.pdf?`${r.pdf} (${r.pages} pages)`:(r.pdf_msg||'no PDF');
+  const copied=!r.copied?'':r.copied.startsWith('/')?' · copied to ~/Documents/resume':' · '+r.copied;
+  sessionStorage.setItem('emsg',`saved ${E.file} → ${pdf}${r.fit?' · '+r.fit:''}${copied}`);
+  document.querySelectorAll('.dirty').forEach(el=>el.classList.remove('dirty')); touchedLists.clear();
+  location.reload();  // at once: the page must show the saved file before anything else is typed
 }
+const last=sessionStorage.getItem('emsg'); if(last){ sessionStorage.removeItem('emsg'); $('#emsg').textContent=last; $('#emsg').className=/OVER|no PDF|not copied/.test(last)?'over':'okc'; }
 window.addEventListener('beforeunload',e=>{ if(dirty()) e.preventDefault(); });
 document.fonts.ready.then(measure); measure();
 })();
